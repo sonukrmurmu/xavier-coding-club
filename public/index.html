@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Local C Terminal IDE</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">C</span>
+        <div class="brand-text">
+          <h1>Local C Terminal IDE</h1>
+          <div id="cpu-badge" class="cpu-badge">
+            <span id="ws-dot" class="status-dot offline"></span>
+            <span id="system-label">Connecting to local processor...</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <select id="sample-select" aria-label="Load C sample">
+          <option value="">Load sample...</option>
+          <option value="interactive">Interactive (printf + scanf)</option>
+          <option value="hello">Hello World + CPU Info</option>
+          <option value="benchmark">Loop Benchmark (local CPU)</option>
+        </select>
+
+        <button id="run-btn" class="btn btn-primary" title="Compile &amp; Run (Ctrl+Enter)">
+          Run (Ctrl+Enter)
+        </button>
+        <button id="stop-btn" class="btn btn-danger" disabled title="Kill running process">
+          Stop
+        </button>
+        <button id="clear-btn" class="btn btn-secondary" title="Clear terminal output">
+          Clear
+        </button>
+        <button id="download-btn" class="btn btn-secondary" title="Download main.c">
+          Save .c
+        </button>
+      </div>
+    </header>
+
+    <main id="workspace" class="workspace">
+      <section id="editor-pane" class="pane editor-pane">
+        <div class="pane-header">
+          <span class="pane-title">main.c</span>
+          <span id="cursor-pos" class="pane-meta">Ln 1, Col 1</span>
+        </div>
+        <div class="editor-container">
+          <div id="gutter" class="gutter" aria-hidden="true">1</div>
+          <textarea
+            id="editor"
+            class="editor"
+            spellcheck="false"
+            autocomplete="off"
+            autocapitalize="off"
+            autocorrect="off"
+            aria-label="C source code editor"
+          ></textarea>
+        </div>
+      </section>
+
+      <div id="resizer" class="resizer" role="separator" aria-orientation="vertical" title="Drag to resize"></div>
+
+      <section id="terminal-pane" class="pane terminal-pane">
+        <div class="pane-header">
+          <div class="terminal-title-group">
+            <span class="pane-title">Local Terminal (PTY)</span>
+            <span id="run-state" class="state-pill idle">Idle</span>
+          </div>
+          <div class="terminal-actions">
+            <button id="sigint-btn" class="mini-btn" disabled title="Send Ctrl+C (SIGINT)">Ctrl+C</button>
+            <button id="eof-btn" class="mini-btn" disabled title="Send Ctrl+D (EOF)">Ctrl+D</button>
+          </div>
+        </div>
+
+        <div id="terminal" class="terminal" tabindex="0" aria-label="Interactive C terminal"></div>
+
+        <form id="stdin-form" class="stdin-bar">
+          <span class="stdin-prompt">&gt;</span>
+          <input
+            id="stdin-input"
+            type="text"
+            placeholder="Click terminal above to type live, or type a line here and press Enter..."
+            autocomplete="off"
+            disabled
+          />
+          <button id="stdin-send" type="submit" class="mini-btn" disabled>Send</button>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
