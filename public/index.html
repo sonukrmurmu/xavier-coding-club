@@ -21,8 +21,13 @@
       </div>
 
       <div class="toolbar">
+        <button id="lesson-toggle-btn" class="btn btn-lesson active" title="Toggle C Arithmetic Lesson">
+          Lesson
+        </button>
+
         <select id="sample-select" aria-label="Load C sample">
           <option value="">Load sample...</option>
+          <option value="arithmetic">Basic Arithmetic (+, -, *, /, %)</option>
           <option value="interactive">Interactive (printf + scanf)</option>
           <option value="hello">Hello World + CPU Info</option>
           <option value="benchmark">Loop Benchmark (local CPU)</option>
@@ -44,6 +49,25 @@
     </header>
 
     <main id="workspace" class="workspace">
+      <aside id="lesson-pane" class="pane lesson-pane" aria-label="C Arithmetic Lesson">
+        <div class="pane-header">
+          <div class="lesson-header-title">
+            <span class="pane-title">Lesson: C Arithmetic</span>
+            <span id="lesson-progress" class="lesson-progress">1 / 5</span>
+          </div>
+          <button id="lesson-close-btn" class="mini-btn" title="Hide lesson panel">Hide</button>
+        </div>
+
+        <div id="lesson-steps" class="lesson-steps" role="tablist" aria-label="Lesson steps"></div>
+
+        <div id="lesson-body" class="lesson-body"></div>
+
+        <div class="lesson-footer">
+          <button id="lesson-prev-btn" class="btn btn-secondary">Prev</button>
+          <button id="lesson-next-btn" class="btn btn-primary">Next</button>
+        </div>
+      </aside>
+
       <section id="editor-pane" class="pane editor-pane">
         <div class="pane-header">
           <span class="pane-title">main.c</span>
@@ -77,7 +101,19 @@
           </div>
         </div>
 
-        <div id="terminal" class="terminal" tabindex="0" aria-label="Interactive C terminal"></div>
+        <div class="terminal-wrap">
+          <div id="terminal" class="terminal" aria-label="Interactive C terminal"></div>
+          <textarea
+            id="term-input"
+            class="term-mobile-input"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            enterkeyhint="send"
+            aria-label="Terminal keyboard input"
+          ></textarea>
+        </div>
 
         <form id="stdin-form" class="stdin-bar">
           <span class="stdin-prompt">&gt;</span>

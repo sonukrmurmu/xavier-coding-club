@@ -1,11 +1,17 @@
-# Local C Terminal IDE
+# Local C Terminal IDE (Java + C + Python)
 
-A lightweight, zero-dependency C web IDE and interactive PTY terminal attached directly to your laptop's local `gcc` compiler and CPU.
+A lightweight, zero-dependency C web IDE and interactive PTY terminal attached directly to your laptop's local processor, written across **Java**, **C**, and **Python** so each layer is clean and readable.
+
+## Architecture
+- **[Server.java](Server.java)** *(Java)*: Main HTTP + WebSocket server using virtual threads, serving `public/` and coordinating the C runner and Python lesson engine.
+- **[c_runner.c](c_runner.c)** *(C)*: Compiles `main.c` with `gcc -Wall -Wextra -O2 -lm`, allocates a Linux PTY (`posix_openpt` / `fork` / `poll`), runs the compiled binary on your CPU, and handles interactive `stdin`, `stdout`, `Ctrl+C`, and `SIGTERM` process-group cleanup.
+- **[lesson_service.py](lesson_service.py)** *(Python)*: Holds the 5-step C arithmetic lesson + sample programs, gathers local CPU/RAM/compiler info, and checks Practice Challenge output.
+- **[public/](public/)**: Minimal browser UI (`index.html`, `style.css`, `app.js`) for editing and displaying the interactive terminal.
 
 ## Run Locally
 
 ```bash
-python3 server.py
+java Server.java
 ```
 
 Then open **http://127.0.0.1:3000** in your browser.
@@ -13,12 +19,5 @@ Then open **http://127.0.0.1:3000** in your browser.
 To use a custom port:
 
 ```bash
-PORT=8080 python3 server.py
+PORT=8080 java Server.java
 ```
-
-## Features
-- Compiles `main.c` locally via `gcc -Wall -Wextra -O2 -lm`
-- Executes the compiled binary directly on your laptop CPU inside a Linux PTY
-- Real interactive `stdin` / `stdout` (`scanf`, `fgets`, `Ctrl+C`, `Ctrl+D`, `Backspace`)
-- Instant **Stop** button to kill infinite loops
-- Displays attached local processor, core count, RAM, and GCC version
