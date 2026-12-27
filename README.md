@@ -10,9 +10,10 @@ A lightweight, zero-dependency C web IDE and interactive PTY terminal attached d
 Updates are logged in [changes.md](changes.md). Code details are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Architecture
-- **[Server.java](Server.java)** *(Java)*: Main HTTP + WebSocket server using virtual threads, serving `public/` and coordinating the C runner and Python lesson engine.
-- **[c_runner.c](c_runner.c)** *(C)*: Compiles `main.c` with `gcc -Wall -Wextra -O2 -lm`, allocates a Linux PTY (`posix_openpt` / `fork` / `poll`), runs the compiled binary on your CPU, and handles interactive `stdin`, `stdout`, `Ctrl+C`, and `SIGTERM` process-group cleanup.
-- **[lesson_service.py](lesson_service.py)** *(Python)*: Holds the chapter list, lesson content, Practice Challenge + sample programs, gathers local CPU/RAM/compiler info, and checks Practice Challenge output.
+- **[Server.java](Server.java)** *(Java)*: Main HTTP + WebSocket server using virtual threads, serving `public/` and coordinating the C runner and Python lesson engine across Linux and Windows.
+- **[c_runner.c](c_runner.c)** *(C)*: Compiles `main.c` with `gcc -Wall -Wextra -O2 -lm`, runs the compiled binary via a Linux PTY on Linux or Win32 pipes + Job Object on Windows, and handles interactive `stdin`, `stdout`, `Ctrl+C`, and process cleanup.
+- **[lesson_service.py](lesson_service.py)** *(Python)*: Holds the chapter list, lesson content, Practice Challenge + sample programs, gathers local CPU/RAM/compiler info (Linux + Windows), and checks Practice Challenge output.
+- **[windows/setup.bat](windows/setup.bat)** & **[linux/setup.sh](linux/setup.sh)**: One-step installers for Windows CMD (no WSL needed) and Linux.
 - **[public/](public/)**: Browser UI: home, Learn C chapters, practice problems (`pages.js`) and the editor + interactive terminal (`app.js`).
 
 ## Adding practice problems
@@ -40,6 +41,19 @@ JSON layout (one object, or a list of them):
 A title and a statement are required.
 
 Not built yet: account/profile, the two "Features not discussed yet" buttons, and **Run test cases**.
+
+## One-Command Setup
+
+### Windows (CMD, no WSL required)
+```cmd
+curl -fsSL https://raw.githubusercontent.com/sonukrmurmu/xavier-coding-club/main/windows/setup.bat -o setup.bat && call setup.bat
+```
+*(Or double-click [windows/setup.bat](windows/setup.bat) after cloning.)*
+
+### Linux (Ubuntu/Debian, Arch, Fedora)
+```bash
+curl -fsSL https://raw.githubusercontent.com/sonukrmurmu/xavier-coding-club/main/linux/setup.sh | bash
+```
 
 ## Run Locally
 

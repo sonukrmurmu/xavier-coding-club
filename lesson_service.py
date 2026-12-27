@@ -300,25 +300,61 @@ def get_command_first_line(cmd: list[str]) -> str:
 
 def get_system_info() -> dict:
     cpu_model = ""
-    cpuinfo_path = Path("/proc/cpuinfo")
-    if cpuinfo_path.exists():
-        for line in cpuinfo_path.read_text(errors="replace").splitlines():
-            if line.lower().startswith("model name"):
-                cpu_model = line.split(":", 1)[1].strip()
-                break
-            if not cpu_model and line.lower().startswith("hardware"):
-                cpu_model = line.split(":", 1)[1].strip()
+    if platform.system() == "Windows":
+        try:
+            import winreg
+
+            with winreg.OpenKey(
+                winreg.HKEY_LOCAL_MACHINE,
+                r"HARDWARE\DESCRIPTION\System\CentralProcessor\0",
+            ) as key:
+                cpu_model = str(winreg.QueryValueEx(key, "ProcessorNameString")[0]).strip()
+        except Exception:
+            cpu_model = ""
+    else:
+        cpuinfo_path = Path("/proc/cpuinfo")
+        if cpuinfo_path.exists():
+            for line in cpuinfo_path.read_text(errors="replace").splitlines():
+                if line.lower().startswith("model name"):
+                    cpu_model = line.split(":", 1)[1].strip()
+                    break
+                if not cpu_model and line.lower().startswith("hardware"):
+                    cpu_model = line.split(":", 1)[1].strip()
 
     if not cpu_model:
         cpu_model = platform.processor() or platform.machine()
 
     mem_gb = None
-    meminfo_path = Path("/proc/meminfo")
-    if meminfo_path.exists():
-        for line in meminfo_path.read_text(errors="replace").splitlines():
-            if line.startswith("MemTotal:"):
-                mem_gb = round(int(line.split()[1]) / (1024 * 1024), 1)
-                break
+    if platform.system() == "Windows":
+        try:
+            import ctypes
+
+            class MEMORYSTATUSEX(ctypes.Structure):
+                _fields_ = [
+                    ("dwLength", ctypes.c_ulong),
+                    ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong),
+                    ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong),
+                    ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong),
+                    ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+                ]
+
+            stat = MEMORYSTATUSEX()
+            stat.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
+                mem_gb = round(stat.ullTotalPhys / (1024 * 1024 * 1024), 1)
+        except Exception:
+            mem_gb = None
+    else:
+        meminfo_path = Path("/proc/meminfo")
+        if meminfo_path.exists():
+            for line in meminfo_path.read_text(errors="replace").splitlines():
+                if line.startswith("MemTotal:"):
+                    mem_gb = round(int(line.split()[1]) / (1024 * 1024), 1)
+                    break
 
     gcc_path = shutil.which("gcc")
     return {

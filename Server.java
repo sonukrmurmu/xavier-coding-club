@@ -12,9 +12,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -22,18 +24,21 @@ import java.util.concurrent.TimeUnit;
  * Local C Terminal IDE Server (Java).
  * - Serves the static browser UI from ./public
  * - Delegates lesson content, system info, and challenge checks to Python (lesson_service.py)
- * - Delegates C compilation and Linux PTY execution to C (./c_runner)
+ * - Delegates C compilation and native PTY/pipe execution to C (c_runner / c_runner.exe)
  */
 public class Server {
     private static final String WS_MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
     private static final int MAX_CODE_BYTES = 256 * 1024;
     private static final int RUN_TIMEOUT_SEC = 300;
+    private static final boolean IS_WINDOWS = System.getProperty("os.name", "")
+            .toLowerCase().contains("win");
 
     private static final Path ROOT_DIR = Path.of("").toAbsolutePath().normalize();
     private static final Path PUBLIC_DIR = ROOT_DIR.resolve("public").normalize();
     private static final Path RUNNER_SRC = ROOT_DIR.resolve("c_runner.c");
-    private static final Path RUNNER_BIN = ROOT_DIR.resolve("c_runner");
+    private static final Path RUNNER_BIN = ROOT_DIR.resolve(IS_WINDOWS ? "c_runner.exe" : "c_runner");
     private static final Path LESSON_PY = ROOT_DIR.resolve("lesson_service.py");
+    private static final String[] PYTHON_CMD = detectPythonCommand();
 
     public static void main(String[] args) throws Exception {
         ensureRunnerCompiled();
@@ -65,8 +70,29 @@ public class Server {
         return (val == null || val.isBlank()) ? fallback : val.trim();
     }
 
+    private static String[] detectPythonCommand() {
+        String[][] candidates = IS_WINDOWS
+                ? new String[][]{{"python"}, {"py", "-3"}, {"python3"}}
+                : new String[][]{{"python3"}, {"python"}};
+        for (String[] cand : candidates) {
+            try {
+                List<String> cmd = new ArrayList<>(List.of(cand));
+                cmd.add("--version");
+                Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+                String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+                if (p.waitFor(3, TimeUnit.SECONDS) && p.exitValue() == 0 && out.startsWith("Python ")) {
+                    return cand;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return new String[]{IS_WINDOWS ? "python" : "python3"};
+    }
+
     private static void ensureRunnerCompiled() throws IOException, InterruptedException {
-        boolean needsBuild = !Files.isExecutable(RUNNER_BIN);
+        boolean needsBuild = IS_WINDOWS
+                ? !Files.isRegularFile(RUNNER_BIN)
+                : !Files.isExecutable(RUNNER_BIN);
         if (!needsBuild && Files.exists(RUNNER_SRC)) {
             needsBuild = Files.getLastModifiedTime(RUNNER_SRC).toMillis()
                     > Files.getLastModifiedTime(RUNNER_BIN).toMillis();
@@ -85,7 +111,10 @@ public class Server {
 
     private static String runPythonService(String flag, String stdinJson) {
         try {
-            ProcessBuilder pb = new ProcessBuilder("python3", LESSON_PY.toString(), flag);
+            List<String> cmd = new ArrayList<>(List.of(PYTHON_CMD));
+            cmd.add(LESSON_PY.toString());
+            cmd.add(flag);
+            ProcessBuilder pb = new ProcessBuilder(cmd);
             pb.directory(ROOT_DIR.toFile());
             Process proc = pb.start();
 
@@ -399,7 +428,7 @@ public class Server {
             try {
                 tempDir = Files.createTempDirectory("c_ide_");
                 Path srcPath = tempDir.resolve("main.c");
-                Path binPath = tempDir.resolve("main");
+                Path binPath = tempDir.resolve(IS_WINDOWS ? "main.exe" : "main");
                 Files.writeString(srcPath, code, StandardCharsets.UTF_8);
 
                 Process proc = new ProcessBuilder(
@@ -549,14 +578,23 @@ public class Server {
 
         private static void deleteTree(Path dir) {
             if (dir == null || !Files.exists(dir)) return;
-            try (var walk = Files.walk(dir)) {
-                walk.sorted(Comparator.reverseOrder()).forEach(p -> {
-                    try {
-                        Files.deleteIfExists(p);
-                    } catch (IOException ignored) {
-                    }
-                });
-            } catch (IOException ignored) {
+            for (int attempt = 0; attempt < 2; attempt++) {
+                try (var walk = Files.walk(dir)) {
+                    walk.sorted(Comparator.reverseOrder()).forEach(p -> {
+                        try {
+                            Files.deleteIfExists(p);
+                        } catch (IOException ignored) {
+                        }
+                    });
+                } catch (IOException ignored) {
+                }
+                if (!Files.exists(dir)) return;
+                try {
+                    Thread.sleep(50);
+                } catch (InterruptedException ignored) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
             }
         }
 

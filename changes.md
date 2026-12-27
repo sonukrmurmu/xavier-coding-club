@@ -6,6 +6,21 @@ See also [README.md](README.md) (how to use and run) and [ARCHITECTURE.md](ARCHI
 
 ---
 
+## Change 3: Native Windows support and one-command OS setup scripts
+
+| | |
+| :--- | :--- |
+| **Date** | 2026-12-27 |
+| **Files** | `c_runner.c`, `Server.java`, `lesson_service.py`, `windows/setup.bat`, `linux/setup.sh`, `README.md` |
+
+**Added:**
+- Native Win32 process, pipe, unbuffered stdout (`_win_unbuf.h`), line-editing echo, and Job Object (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) support in `c_runner.c` so Windows runs without WSL.
+- Cross-platform Python command detection (`python`, `py -3`, `python3`), `.exe` runner/binary paths, and file-lock retry cleanup in `Server.java`.
+- Windows CPU name (`winreg`) and RAM (`GlobalMemoryStatusEx`) detection in `lesson_service.py`.
+- `windows/setup.bat` (`winget` + PATH refresh + clone + build `c_runner.exe`) and `linux/setup.sh` (`apt`/`pacman`/`dnf` + clone + build `c_runner`).
+
+---
+
 ## Change 2: Problem titles starting with a bracket
 
 | | |
