@@ -3,7 +3,8 @@
 Python Lesson, System Info, and Challenge Evaluation Service.
 Called by Server.java to provide:
   --system   -> local CPU, RAM, GCC, Java, and Python details (JSON)
-  --lessons  -> sample programs and the 5-step C arithmetic lesson (JSON)
+  --lessons  -> sample programs, chapter list and Practice Challenge (JSON)
+  --problems -> raw problem statement files from the problems/ folder (JSON)
   --check    -> grades the Practice Challenge output read from stdin (JSON)
 """
 
@@ -82,7 +83,7 @@ int main(void) {
 
 ARITHMETIC_LESSON = [
     {
-        "title": "1. Addition (+) and Subtraction (-)",
+        "title": "Addition (+) and Subtraction (-)",
         "paragraphs": [
             "In C, basic math works on numeric variables like `int` (whole numbers) using `+` and `-`.",
             "Use `printf(\"%d\\n\", value);` to print an integer result in the terminal.",
@@ -111,7 +112,7 @@ int main(void) {
 """,
     },
     {
-        "title": "2. Multiplication (*) and Division (/)",
+        "title": "Multiplication (*) and Division (/)",
         "paragraphs": [
             "Use `*` to multiply and `/` to divide.",
             "To keep decimal precision during division, convert one side with `(double)a / b` and print with `%.2f`.",
@@ -134,7 +135,7 @@ int main(void) {
 """,
     },
     {
-        "title": "3. Remainder / Modulo (%)",
+        "title": "Remainder / Modulo (%)",
         "paragraphs": [
             "The modulo operator `%` gives the remainder left over after integer division.",
             "Tip: Inside `printf`, write `%%` to display a literal `%` sign, and only use `%` on integers.",
@@ -163,7 +164,7 @@ int main(void) {
 """,
     },
     {
-        "title": "4. Precedence & Shorthand (+=, ++)",
+        "title": "Precedence & Shorthand (+=, ++)",
         "paragraphs": [
             "Just like algebra, C runs `*`, `/`, and `%` before `+` and `-`. Use parentheses `( )` whenever you want addition or subtraction first.",
             "C also includes compact assignment shortcuts to update a variable in place:",
@@ -194,10 +195,10 @@ int main(void) {
 """,
     },
     {
-        "title": "5. Practice Challenge",
+        "title": "Practice Challenge",
         "isChallenge": True,
         "paragraphs": [
-            "Test what you learned! Click Load Starter, replace each `0` and `0.0` using `a = 15` and `b = 4`, then click Run and Check Output.",
+            "Test what you learned! Click Load Starter, replace each `0` and `0.0` using `a = 15` and `b = 4`, then click Run and use Check Output in the TestCases panel.",
         ],
         "table": {
             "headers": ["Label", "Expected for 15 & 4"],
@@ -240,6 +241,53 @@ int main(void) {
 """,
     },
 ]
+
+VARIABLE_DECLARATION = [
+    {
+        "paragraphs": [
+            "In C, a **variable is a named spot in your computer's memory that holds a value you can read and change while your program runs**. Think of it like a labeled jar: the label is the variable's name, what fits inside depends on the jar's type, and the contents are the value.",
+        ],
+    },
+    {
+        "title": "How to Create and Use a Variable",
+        "paragraphs": [
+            "In C, you must tell the compiler the **data type** before the name so it knows how much memory to set aside and how to read the stored bits.",
+        ],
+    },
+]
+
+# Chapter -> parts -> content sections. Empty lists are content that is not written yet.
+CHAPTERS = [
+    {
+        "title": "Topic",
+        "parts": [
+            {"title": "Variable declaration", "sections": VARIABLE_DECLARATION},
+            {"title": "Variable changes", "sections": []},
+            {"title": "Arithmetic operation", "sections": ARITHMETIC_LESSON[0:3]},
+            {"title": "Complex arithmetic", "sections": ARITHMETIC_LESSON[3:4]},
+            {"title": "Constants", "sections": []},
+        ],
+    },
+] + [{"title": "Topic", "parts": []} for _ in range(4)]
+
+PRACTICE_CHALLENGE = ARITHMETIC_LESSON[4]
+
+PROBLEMS_DIR = Path(__file__).resolve().parent / "problems"
+PROBLEM_SUFFIXES = {".txt", ".md", ".json"}
+MAX_PROBLEM_FILE_BYTES = 256 * 1024
+
+
+def get_folder_problems() -> dict:
+    files = []
+    if PROBLEMS_DIR.is_dir():
+        for path in sorted(PROBLEMS_DIR.iterdir()):
+            if (
+                path.is_file()
+                and path.suffix.lower() in PROBLEM_SUFFIXES
+                and path.stat().st_size <= MAX_PROBLEM_FILE_BYTES
+            ):
+                files.append({"name": path.name, "content": path.read_text(encoding="utf-8", errors="replace")})
+    return {"files": files}
 
 
 def get_command_first_line(cmd: list[str]) -> str:
@@ -333,14 +381,16 @@ def evaluate_challenge(output_text: str, exit_code: int | None) -> dict:
 
 def main() -> None:
     if len(sys.argv) < 2:
-        print(json.dumps({"error": "Usage: lesson_service.py [--system|--lessons|--check]"}))
+        print(json.dumps({"error": "Usage: lesson_service.py [--system|--lessons|--problems|--check]"}))
         sys.exit(2)
 
     cmd = sys.argv[1]
     if cmd == "--system":
         print(json.dumps(get_system_info()))
     elif cmd == "--lessons":
-        print(json.dumps({"samples": SAMPLES, "lesson": ARITHMETIC_LESSON}))
+        print(json.dumps({"samples": SAMPLES, "chapters": CHAPTERS, "challenge": PRACTICE_CHALLENGE}))
+    elif cmd == "--problems":
+        print(json.dumps(get_folder_problems()))
     elif cmd == "--check":
         payload = json.loads(sys.stdin.read() or "{}")
         result = evaluate_challenge(payload.get("output", ""), payload.get("exitCode"))

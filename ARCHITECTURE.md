@@ -1,6 +1,6 @@
 # Local C Terminal IDE — Architecture & Function Reference
 
-This project implements a browser-based C IDE, interactive PTY terminal, and 5-step C arithmetic lesson powered across **Java**, **C**, **Python**, and a thin **HTML/CSS/JS** browser frontend.
+This project implements a browser-based C IDE, interactive PTY terminal, with chapter-based C lessons and practice problems, powered across **Java**, **C**, **Python**, and a thin **HTML/CSS/JS** browser frontend.
 
 ---
 
@@ -9,9 +9,11 @@ This project implements a browser-based C IDE, interactive PTY terminal, and 5-s
 ```mermaid
 flowchart LR
     subgraph Browser["Browser Client (public/)"]
-        HTML["index.html (Layout & Controls)"]
+        HTML["index.html (Pages & Controls)"]
         CSS["style.css (Theme & Mobile Responsive)"]
         JS["app.js (AnsiTerminal, Editor, Mobile IME, WS Client)"]
+        PAGES["pages.js (Routing, Chapters, Panels, Problems)"]
+        HTML --> PAGES
         HTML --> JS
         CSS --> HTML
     end
@@ -25,7 +27,8 @@ flowchart LR
 
     subgraph PythonSvc["lesson_service.py (Python 3)"]
         SYS["get_system_info()"]
-        LES["ARITHMETIC_LESSON & SAMPLES"]
+        LES["CHAPTERS, PRACTICE_CHALLENGE & SAMPLES"]
+        PROB["get_folder_problems()"]
         CHK["evaluate_challenge()"]
     end
 
@@ -41,12 +44,12 @@ flowchart LR
         BIN["Compiled ./main in Linux PTY"]
     end
 
-    JS -->|"HTTP GET /, /style.css, /app.js"| HTTP
-    JS -->|"HTTP GET /api/system, /api/lessons"| HTTP
+    JS -->|"HTTP GET /, /style.css, /app.js, /pages.js"| HTTP
+    JS -->|"HTTP GET /api/system, /api/lessons, /api/problems"| HTTP
     JS -->|"HTTP POST /api/check"| HTTP
     JS <-->|"WebSocket /ws (run, stdin, stop / system, status, output, exit)"| WS
 
-    HTTP -->|"python3 lesson_service.py --system / --lessons / --check"| PythonSvc
+    HTTP -->|"python3 lesson_service.py --system / --lessons / --problems / --check"| PythonSvc
     WS -->|"python3 lesson_service.py --system"| SYS
     SYS --> PROCFS
 
@@ -74,7 +77,7 @@ sequenceDiagram
 
     U->>J: GET /api/lessons
     J->>P: python3 lesson_service.py --lessons
-    P-->>J: JSON (samples + 5-step lesson)
+    P-->>J: JSON (samples + chapters + challenge)
     J-->>U: 200 OK JSON
 
     U->>J: WebSocket Upgrade /ws
@@ -128,7 +131,7 @@ Top-level constants: `WS_MAGIC`, `MAX_CODE_BYTES` (`262144`), `RUN_TIMEOUT_SEC` 
 | `envOr` | `envOr(String name, String fallback)` — Reads an environment variable with a default fallback. |
 | `ensureRunnerCompiled` | `ensureRunnerCompiled()` — Compiles `c_runner.c` into `./c_runner` with `gcc -Wall -Wextra -O2` if missing or outdated. |
 | `runPythonService` | `runPythonService(String flag, String stdinJson)` — Invokes `python3 lesson_service.py <flag>`, optionally pipes JSON to stdin, and returns stdout. |
-| `handleConnection` | `handleConnection(Socket socket)` — Parses HTTP request line/headers and routes `/ws` upgrades, `POST /api/check`, `GET /api/system`, `GET /api/lessons`, and static files under `public/`. |
+| `handleConnection` | `handleConnection(Socket socket)` — Parses HTTP request line/headers and routes `/ws` upgrades, `POST /api/check`, `GET /api/system`, `GET /api/lessons`, `GET /api/problems`, and static files under `public/`. |
 | `readHttpHead` | `readHttpHead(InputStream in)` — Reads raw HTTP header bytes up to `\r\n\r\n` without buffering ahead into WebSocket or POST body bytes. |
 | `sendHttp` | `sendHttp(OutputStream out, String status, String contentType, byte[] body)` — Writes an HTTP/1.1 response with `Cache-Control: no-store`. |
 | `guessMimeType` | `guessMimeType(Path file)` — Maps `.html`, `.css`, `.js`, `.json` extensions to UTF-8 MIME types. |
@@ -182,17 +185,19 @@ CLI usage: `./c_runner <source.c> <output_bin> [cols] [rows]`.
 
 ### 3.3 [lesson_service.py](file:///home/sonukrmurmu/Music/xavier%20coding%20club/lesson_service.py) (Python Lessons, System Info & Grader)
 
-CLI flags: `--system`, `--lessons`, `--check`.
+CLI flags: `--system`, `--lessons`, `--problems`, `--check`.
 
 | Symbol | Role |
 | :--- | :--- |
 | `SAMPLES` | Dictionary of starter C programs: `arithmetic`, `interactive`, `hello`, `benchmark`. |
-| `ARITHMETIC_LESSON` | 5-step structured lesson list covering `+`/`-`, `*`/`/` + `(double)` casting, `%`, precedence/`+=`/`++`, and the Practice Challenge. |
+| `ARITHMETIC_LESSON` | Arithmetic sections (`+`/`-`, `*`/`/` + `(double)` casting, `%`, precedence/`+=`/`++`) and the Practice Challenge. |
+| `VARIABLE_DECLARATION` / `CHAPTERS` | Chapter -> part -> section structure shown on the Learn C page. An empty list means the content is not written yet. |
+| `get_folder_problems()` | Returns the raw `.txt` / `.md` / `.json` files (max 256 KB each) from `problems/`. |
 | `get_command_first_line(cmd)` | Runs a version command (`gcc --version`, `java -version`) and returns its first line. |
 | `get_system_info()` | Reads `/proc/cpuinfo`, `/proc/meminfo`, `os.cpu_count()`, `platform.machine()`, `gcc`, `java`, and Python versions into a JSON-serializable dict. |
 | `strip_ansi(text)` | Removes ANSI CSI escape codes from terminal output before grading. |
 | `evaluate_challenge(output_text, exit_code)` | Validates the 6 Practice Challenge outputs (`Sum: 19`, `Difference: 11`, `Product: 60`, `Quotient: 3`, `Remainder: 3`, `Decimal: 3.75`) and returns targeted hints on mismatches. |
-| `main()` | Parses `--system`, `--lessons`, or `--check` (reading JSON from stdin) and prints JSON to stdout. |
+| `main()` | Parses `--system`, `--lessons`, `--problems`, or `--check` (reading JSON from stdin) and prints JSON to stdout. |
 
 ---
 
@@ -215,26 +220,37 @@ CLI flags: `--system`, `--lessons`, `--check`.
 | Function | Role |
 | :--- | :--- |
 | `loadCodeIntoEditor(code)` | Sets `#editor` text, saves to `localStorage`, and refreshes gutter/cursor position. |
-| `appendInlineFormattedText(container, text)` | Safely converts inline `` `code` `` markdown spans into DOM `<code>` and text nodes. |
 | `updateGutterAndCursor()` | Syncs line numbers in `#gutter` and updates `Ln X, Col Y` indicator. |
 | `setRunState(nextState, label)` | Updates state pill, enables/disables `Stop`, `Ctrl+C`, `Ctrl+D`, and `#stdin-input`, and resets IME state when idle. |
 | `sendWs(payload)` | JSON-encodes and sends a message if WebSocket is `OPEN`. |
 | `renderSystemInfo(info)` | Displays CPU model, cores, architecture, RAM, GCC version, and stack label in `#system-label`. |
-| `setLessonVisible(visible)` | Toggles `#lesson-pane` visibility and persists preference in `localStorage`. |
-| `renderLesson()` | Renders lesson step tabs, paragraphs, callouts, tables, preview code, `Load in Editor` / `Load & Run`, and Step 5 `Check Output` (`POST /api/check`) + `Show Solution`. |
-| `initLessonsAndSamples()` | Fetches `/api/lessons` from Java/Python and initializes `samplesMap` and `lessonSteps`. |
 | `connectWebSocket()` | Connects to `/ws`, dispatches `system`/`status`/`output`/`error`/`exit` frames, and auto-reconnects after 1.5s. |
-| `runCode()` | Clears terminal output, resets capture buffer, sends `{"type":"run", ...}`, and focuses `#term-input` on desktop pointers. |
+| `runCode()` | Opens the Terminal panel, clears terminal output, resets capture buffer, sends `{"type":"run", ...}`, and focuses `#term-input` on desktop pointers. |
 | `resetTermInput()` | Resets hidden `#term-input` to sentinel space `" "` at index `1` so mobile IME backspace works even on an empty prompt. |
 | `focusTerminalInput()` | Focuses `#term-input` on terminal click/tap (opening the soft keyboard on mobile) and scrolls terminal to bottom. |
 | `flushPendingTermChars()` | Extracts typed text (or sentinel deletion -> `\x7f`) from `#term-input`, sends over WebSocket, and resets sentinel. |
 
 ---
 
-### 3.5 [public/index.html](file:///home/sonukrmurmu/Music/xavier%20coding%20club/public/index.html), [public/style.css](file:///home/sonukrmurmu/Music/xavier%20coding%20club/public/style.css), & [README.md](file:///home/sonukrmurmu/Music/xavier%20coding%20club/README.md)
+### 3.5 [public/pages.js](public/pages.js) (Pages, Panels & Problem Input)
 
-- **[index.html](file:///home/sonukrmurmu/Music/xavier%20coding%20club/public/index.html)**: Defines the top bar (`#lesson-toggle-btn`, `#sample-select`, `#run-btn`, `#stop-btn`, `#clear-btn`, `#download-btn`), `#lesson-pane`, `#editor-pane` (`#gutter`, `#editor`), `#resizer`, and `#terminal-pane` (`.terminal-wrap` containing `#terminal` + hidden mobile `#term-input`, plus `#stdin-form`).
-- **[style.css](file:///home/sonukrmurmu/Music/xavier%20coding%20club/public/style.css)**: Dark IDE styles, `.lesson-pane` cards/tables/feedback, `.terminal-wrap` / `.term-mobile-input` / `.term-composing`, and `@media (max-width: 900px)` vertical scrollable mobile layout.
+| Function | Role |
+| :--- | :--- |
+| `route()` | Hash routing: `#/`, `#/learn`, `#/learn/<chapter>/<part>`, `#/practice`, `#/practice/<id>`. |
+| `loadContent()` | Fetches `/api/lessons` and `/api/problems`, then renders the current page. |
+| `renderChapters()` | Chapter bars with expandable part buttons. |
+| `openSubtopic()` / `openProblem()` / `renderSection()` | Fill the left content column of the workspace. |
+| `showPanel(key, maximize)` / `renderRail()` | Open, collapse and full-screen the IDE, Terminal and TestCases panels. |
+| `renderTests(testCases, isChallenge)` | Test case list, or `Check Output` (`POST /api/check`) for the Practice Challenge. `Run test cases` is not connected yet. |
+| `parseProblemSource()` / `parseProblemText()` / `normalizeProblem()` | Parse the text and JSON problem layouts. |
+| `addUserProblems()` / `renderProblemList()` | Save browser-added problems to `localStorage` and list them with built-in and folder problems. |
+
+---
+
+### 3.6 [public/index.html](public/index.html), [public/style.css](public/style.css), & [README.md](README.md)
+
+- **[index.html](public/index.html)**: Four pages (`#page-home`, `#page-learn`, `#page-practice`, `#page-workspace`). The workspace has `#content-pane`, `#resizer`, three `.side-panel`s (editor, terminal, test cases) and `#rail` (collapsed black bars).
+- **[style.css](public/style.css)**: Light site theme (home, chapter and practice lists), dark tool panels, and a `@media (max-width: 900px)` stacked mobile layout.
 - **[README.md](file:///home/sonukrmurmu/Music/xavier%20coding%20club/README.md)**: Quick overview and `java Server.java` run instructions.
 
 ---
@@ -244,9 +260,10 @@ CLI flags: `--system`, `--lessons`, `--check`.
 ### HTTP Routes (Java -> Python / Static)
 | Endpoint | Handler | Purpose |
 | :--- | :--- | :--- |
-| `GET /`, `/style.css`, `/app.js` | `Server.handleConnection` | Serves static files from `public/` (normalized path guard). |
+| `GET /`, `/style.css`, `/app.js`, `/pages.js` | `Server.handleConnection` | Serves static files from `public/` (normalized path guard). |
 | `GET /api/system` | `lesson_service.py --system` | Returns CPU, cores, arch, RAM, GCC, Java, and Python metadata. |
-| `GET /api/lessons` | `lesson_service.py --lessons` | Returns sample C programs and the 5-step C arithmetic lesson. |
+| `GET /api/lessons` | `lesson_service.py --lessons` | Returns sample C programs, chapters and the Practice Challenge. |
+| `GET /api/problems` | `lesson_service.py --problems` | Returns the problem files in `problems/`. |
 | `POST /api/check` | `lesson_service.py --check` | Grades Practice Challenge output and returns feedback/hints. |
 | `GET /ws` (`Upgrade: websocket`) | `Server.handleWebSocket` | Upgrades connection to RFC 6455 WebSocket. |
 

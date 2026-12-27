@@ -7,71 +7,122 @@
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <header class="topbar">
-      <div class="brand">
-        <span class="brand-badge">C</span>
-        <div class="brand-text">
-          <h1>Local C Terminal IDE</h1>
-          <div id="cpu-badge" class="cpu-badge">
-            <span id="ws-dot" class="status-dot offline"></span>
-            <span id="system-label">Connecting to local processor...</span>
-          </div>
+  <!-- Home -->
+  <main id="page-home" class="page home-page">
+    <button type="button" class="account-circle" title="Not connected yet">
+      Account and profile pic here
+    </button>
+
+    <nav class="home-stack" aria-label="Main menu">
+      <a class="block-btn" href="#/practice">Practice problem</a>
+      <a class="pill-btn" href="#/learn">Learn C</a>
+      <button type="button" class="block-btn" title="Not connected yet">Features not discussed yet</button>
+      <button type="button" class="pill-btn" title="Not connected yet">Features not discussed yet</button>
+    </nav>
+  </main>
+
+  <!-- Learn C: chapter list -->
+  <main id="page-learn" class="page list-page" hidden>
+    <a class="back-link" href="#/">&lsaquo; Home</a>
+    <h1 class="learn-title"><span>Learning</span> <strong>C</strong></h1>
+    <div id="chapter-list" class="chapter-list"></div>
+  </main>
+
+  <!-- Practice problems + the ways to input a problem statement -->
+  <main id="page-practice" class="page list-page" hidden>
+    <a class="back-link" href="#/">&lsaquo; Home</a>
+    <h1 class="page-title">Practice problem</h1>
+    <div id="problem-list" class="problem-list"></div>
+
+    <section class="add-problem" aria-labelledby="add-problem-title">
+      <h2 id="add-problem-title">Add a problem statement</h2>
+
+      <div class="method-tabs" role="tablist" aria-label="Ways to add a problem">
+        <button type="button" role="tab" class="method-tab active" data-method="form" aria-selected="true">Fill a form</button>
+        <button type="button" role="tab" class="method-tab" data-method="paste" aria-selected="false">Paste text</button>
+        <button type="button" role="tab" class="method-tab" data-method="file" aria-selected="false">Upload a file</button>
+        <button type="button" role="tab" class="method-tab" data-method="folder" aria-selected="false">problems/ folder</button>
+      </div>
+
+      <form id="method-form" class="method-panel" data-method="form">
+        <label>Title
+          <input id="form-title" type="text" required maxlength="160" />
+        </label>
+        <label>Problem statement
+          <textarea id="form-statement" rows="6" required></textarea>
+        </label>
+        <div id="form-cases" class="form-cases"></div>
+        <div class="form-actions">
+          <button type="button" id="add-case-btn" class="light-btn">Add test case</button>
+          <button type="submit" class="light-btn primary">Save problem</button>
+        </div>
+      </form>
+
+      <form id="method-paste" class="method-panel" data-method="paste" hidden>
+        <label>Paste the whole problem
+          <textarea id="paste-text" class="mono" rows="10" required></textarea>
+        </label>
+        <p class="hint">First line is the title. Each <code>--- input</code> / <code>--- output</code> pair is one test case. JSON works too.</p>
+        <div class="form-actions">
+          <button type="submit" class="light-btn primary">Save problem</button>
+        </div>
+      </form>
+
+      <div id="method-file" class="method-panel" data-method="file" hidden>
+        <label><span>Choose <code>.txt</code>, <code>.md</code> or <code>.json</code> files</span>
+          <input id="file-input" type="file" accept=".txt,.md,.json" multiple />
+        </label>
+        <p class="hint">Text files use the same layout as &ldquo;Paste text&rdquo;. JSON files use
+          <code>{"title": "", "statement": "", "testCases": [{"input": "", "output": ""}]}</code> or a list of those.</p>
+      </div>
+
+      <div id="method-folder" class="method-panel" data-method="folder" hidden>
+        <p>Put <code>.txt</code>, <code>.md</code> or <code>.json</code> files in the <code>problems/</code> folder of the project.
+          They show up for everyone who opens this server.</p>
+        <div class="form-actions">
+          <button type="button" id="reload-folder-btn" class="light-btn">Reload folder</button>
         </div>
       </div>
 
-      <div class="toolbar">
-        <button id="lesson-toggle-btn" class="btn btn-lesson active" title="Toggle C Arithmetic Lesson">
-          Lesson
-        </button>
+      <p id="add-feedback" class="add-feedback" role="status"></p>
+    </section>
+  </main>
 
-        <select id="sample-select" aria-label="Load C sample">
-          <option value="">Load sample...</option>
-          <option value="arithmetic">Basic Arithmetic (+, -, *, /, %)</option>
-          <option value="interactive">Interactive (printf + scanf)</option>
-          <option value="hello">Hello World + CPU Info</option>
-          <option value="benchmark">Loop Benchmark (local CPU)</option>
-        </select>
-
-        <button id="run-btn" class="btn btn-primary" title="Compile &amp; Run (Ctrl+Enter)">
-          Run (Ctrl+Enter)
-        </button>
-        <button id="stop-btn" class="btn btn-danger" disabled title="Kill running process">
-          Stop
-        </button>
-        <button id="clear-btn" class="btn btn-secondary" title="Clear terminal output">
-          Clear
-        </button>
-        <button id="download-btn" class="btn btn-secondary" title="Download main.c">
-          Save .c
-        </button>
+  <!-- Subtopic / problem workspace -->
+  <main id="page-workspace" class="page workspace-page" hidden>
+    <header class="topbar">
+      <a id="workspace-back" class="back-link" href="#/learn">&lsaquo; Back</a>
+      <span id="workspace-crumb" class="crumb"></span>
+      <div class="cpu-badge">
+        <span id="ws-dot" class="status-dot offline"></span>
+        <span id="system-label">Connecting to local processor...</span>
       </div>
     </header>
 
-    <main id="workspace" class="workspace">
-      <aside id="lesson-pane" class="pane lesson-pane" aria-label="C Arithmetic Lesson">
+    <div id="workspace" class="workspace">
+      <article id="content-pane" class="content-pane"></article>
+
+      <div id="resizer" class="resizer" role="separator" aria-orientation="vertical" title="Drag to resize"></div>
+
+      <section class="side-panel" data-panel="ide" hidden>
         <div class="pane-header">
-          <div class="lesson-header-title">
-            <span class="pane-title">Lesson: C Arithmetic</span>
-            <span id="lesson-progress" class="lesson-progress">1 / 5</span>
+          <div class="pane-title-group">
+            <span class="pane-title">main.c</span>
+            <span id="cursor-pos" class="pane-meta">Ln 1, Col 1</span>
           </div>
-          <button id="lesson-close-btn" class="mini-btn" title="Hide lesson panel">Hide</button>
-        </div>
-
-        <div id="lesson-steps" class="lesson-steps" role="tablist" aria-label="Lesson steps"></div>
-
-        <div id="lesson-body" class="lesson-body"></div>
-
-        <div class="lesson-footer">
-          <button id="lesson-prev-btn" class="btn btn-secondary">Prev</button>
-          <button id="lesson-next-btn" class="btn btn-primary">Next</button>
-        </div>
-      </aside>
-
-      <section id="editor-pane" class="pane editor-pane">
-        <div class="pane-header">
-          <span class="pane-title">main.c</span>
-          <span id="cursor-pos" class="pane-meta">Ln 1, Col 1</span>
+          <div class="pane-actions">
+            <select id="sample-select" aria-label="Load C sample">
+              <option value="">Load sample...</option>
+              <option value="arithmetic">Basic Arithmetic (+, -, *, /, %)</option>
+              <option value="interactive">Interactive (printf + scanf)</option>
+              <option value="hello">Hello World + CPU Info</option>
+              <option value="benchmark">Loop Benchmark (local CPU)</option>
+            </select>
+            <button type="button" id="run-btn" class="btn btn-primary" title="Compile &amp; Run (Ctrl+Enter)">Run</button>
+            <button type="button" id="download-btn" class="btn" title="Download main.c">Save .c</button>
+            <button type="button" class="btn icon-btn panel-full" title="Full screen" aria-label="Full screen">&#x26F6;</button>
+            <button type="button" class="btn icon-btn panel-close" title="Collapse panel" aria-label="Collapse panel">&#x2715;</button>
+          </div>
         </div>
         <div class="editor-container">
           <div id="gutter" class="gutter" aria-hidden="true">1</div>
@@ -87,17 +138,19 @@
         </div>
       </section>
 
-      <div id="resizer" class="resizer" role="separator" aria-orientation="vertical" title="Drag to resize"></div>
-
-      <section id="terminal-pane" class="pane terminal-pane">
+      <section class="side-panel" data-panel="terminal" hidden>
         <div class="pane-header">
-          <div class="terminal-title-group">
-            <span class="pane-title">Local Terminal (PTY)</span>
+          <div class="pane-title-group">
+            <span class="pane-title">Terminal</span>
             <span id="run-state" class="state-pill idle">Idle</span>
           </div>
-          <div class="terminal-actions">
-            <button id="sigint-btn" class="mini-btn" disabled title="Send Ctrl+C (SIGINT)">Ctrl+C</button>
-            <button id="eof-btn" class="mini-btn" disabled title="Send Ctrl+D (EOF)">Ctrl+D</button>
+          <div class="pane-actions">
+            <button type="button" id="stop-btn" class="btn btn-danger" disabled title="Kill running process">Stop</button>
+            <button type="button" id="clear-btn" class="btn" title="Clear terminal output">Clear</button>
+            <button type="button" id="sigint-btn" class="btn" disabled title="Send Ctrl+C (SIGINT)">Ctrl+C</button>
+            <button type="button" id="eof-btn" class="btn" disabled title="Send Ctrl+D (EOF)">Ctrl+D</button>
+            <button type="button" class="btn icon-btn panel-full" title="Full screen" aria-label="Full screen">&#x26F6;</button>
+            <button type="button" class="btn icon-btn panel-close" title="Collapse panel" aria-label="Collapse panel">&#x2715;</button>
           </div>
         </div>
 
@@ -124,12 +177,28 @@
             autocomplete="off"
             disabled
           />
-          <button id="stdin-send" type="submit" class="mini-btn" disabled>Send</button>
+          <button id="stdin-send" type="submit" class="btn" disabled>Send</button>
         </form>
       </section>
-    </main>
-  </div>
+
+      <section class="side-panel" data-panel="tests" hidden>
+        <div class="pane-header">
+          <div class="pane-title-group">
+            <span class="pane-title">TestCases</span>
+          </div>
+          <div class="pane-actions">
+            <button type="button" class="btn icon-btn panel-full" title="Full screen" aria-label="Full screen">&#x26F6;</button>
+            <button type="button" class="btn icon-btn panel-close" title="Collapse panel" aria-label="Collapse panel">&#x2715;</button>
+          </div>
+        </div>
+        <div id="tests-body" class="tests-body"></div>
+      </section>
+
+      <div id="rail" class="rail"></div>
+    </div>
+  </main>
 
   <script src="/app.js"></script>
+  <script src="/pages.js"></script>
 </body>
 </html>

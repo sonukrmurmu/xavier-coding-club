@@ -166,6 +166,12 @@ public class Server {
                 return;
             }
 
+            if ("/api/problems".equals(pathOnly)) {
+                String json = runPythonService("--problems", null);
+                sendHttp(out, "200 OK", "application/json; charset=utf-8", json.getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+
             String relPath = "/".equals(pathOnly) ? "index.html" : pathOnly.replaceFirst("^/+", "");
             Path target = PUBLIC_DIR.resolve(relPath).normalize();
             if (!target.startsWith(PUBLIC_DIR) || !Files.isRegularFile(target)) {

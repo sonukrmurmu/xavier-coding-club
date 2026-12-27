@@ -1,6 +1,4 @@
 const STORAGE_KEY = "local_c_terminal_code_v1";
-const LESSON_STEP_KEY = "local_c_arithmetic_step_v1";
-const LESSON_OPEN_KEY = "local_c_lesson_open_v1";
 
 const FALLBACK_STARTER_CODE = `#include <stdio.h>
 
@@ -298,16 +296,8 @@ const runStateEl = document.getElementById("run-state");
 const wsDot = document.getElementById("ws-dot");
 const systemLabel = document.getElementById("system-label");
 const resizer = document.getElementById("resizer");
-const editorPane = document.getElementById("editor-pane");
+const contentPane = document.getElementById("content-pane");
 const workspace = document.getElementById("workspace");
-const lessonPane = document.getElementById("lesson-pane");
-const lessonToggleBtn = document.getElementById("lesson-toggle-btn");
-const lessonCloseBtn = document.getElementById("lesson-close-btn");
-const lessonProgressEl = document.getElementById("lesson-progress");
-const lessonStepsEl = document.getElementById("lesson-steps");
-const lessonBodyEl = document.getElementById("lesson-body");
-const lessonPrevBtn = document.getElementById("lesson-prev-btn");
-const lessonNextBtn = document.getElementById("lesson-next-btn");
 
 const terminal = new AnsiTerminal(terminalEl);
 let ws = null;
@@ -317,27 +307,11 @@ let reconnectTimer = null;
 let capturedProgramOutput = "";
 let lastRunExitCode = null;
 let samplesMap = {};
-let lessonSteps = [];
-let currentLessonStep = Math.max(0, parseInt(localStorage.getItem(LESSON_STEP_KEY) || "0", 10) || 0);
-const completedSteps = new Set();
 
 function loadCodeIntoEditor(code) {
   editorEl.value = code;
   localStorage.setItem(STORAGE_KEY, code);
   updateGutterAndCursor();
-}
-
-function appendInlineFormattedText(container, text) {
-  const parts = String(text).split(/(`[^`]+`)/g);
-  for (const part of parts) {
-    if (part.startsWith("`") && part.endsWith("`") && part.length >= 2) {
-      const codeEl = document.createElement("code");
-      codeEl.textContent = part.slice(1, -1);
-      container.appendChild(codeEl);
-    } else {
-      container.appendChild(document.createTextNode(part));
-    }
-  }
 }
 
 function updateGutterAndCursor() {
@@ -385,183 +359,6 @@ function renderSystemInfo(info) {
   const memPart = info.memTotalGb ? ` · ${info.memTotalGb} GB RAM` : "";
   const gccShort = info.gccVersion ? info.gccVersion.split(" ").slice(0, 3).join(" ") : "GCC";
   systemLabel.textContent = `Local CPU: ${info.cpuModel} (${info.cores} cores, ${info.arch}${memPart}) · ${gccShort} · Java + C + Python`;
-}
-
-function setLessonVisible(visible) {
-  lessonPane.classList.toggle("hidden", !visible);
-  lessonToggleBtn.classList.toggle("active", visible);
-  editorPane.style.width = "";
-  localStorage.setItem(LESSON_OPEN_KEY, visible ? "1" : "0");
-}
-
-function renderLesson() {
-  if (!lessonSteps.length) return;
-  if (currentLessonStep >= lessonSteps.length) currentLessonStep = lessonSteps.length - 1;
-
-  const step = lessonSteps[currentLessonStep];
-  lessonProgressEl.textContent = `${currentLessonStep + 1} / ${lessonSteps.length}`;
-
-  lessonStepsEl.replaceChildren();
-  lessonSteps.forEach((item, idx) => {
-    const tab = document.createElement("button");
-    tab.type = "button";
-    tab.className = "lesson-step-tab";
-    if (idx === currentLessonStep) tab.classList.add("active");
-    if (completedSteps.has(idx)) tab.classList.add("done");
-    tab.textContent = String(idx + 1);
-    tab.title = item.title;
-    tab.addEventListener("click", () => {
-      currentLessonStep = idx;
-      localStorage.setItem(LESSON_STEP_KEY, String(idx));
-      renderLesson();
-    });
-    lessonStepsEl.appendChild(tab);
-  });
-
-  const frag = document.createDocumentFragment();
-  const h2 = document.createElement("h2");
-  h2.textContent = step.title;
-  frag.appendChild(h2);
-
-  for (const para of step.paragraphs || []) {
-    const p = document.createElement("p");
-    appendInlineFormattedText(p, para);
-    frag.appendChild(p);
-  }
-
-  if (step.callout) {
-    const box = document.createElement("div");
-    box.className = "lesson-callout";
-    const strong = document.createElement("strong");
-    strong.textContent = `${step.callout.label}: `;
-    box.appendChild(strong);
-    appendInlineFormattedText(box, step.callout.text);
-    frag.appendChild(box);
-  }
-
-  if (step.table) {
-    const table = document.createElement("table");
-    table.className = "lesson-table";
-    const thead = document.createElement("thead");
-    const headTr = document.createElement("tr");
-    for (const h of step.table.headers) {
-      const th = document.createElement("th");
-      th.textContent = h;
-      headTr.appendChild(th);
-    }
-    thead.appendChild(headTr);
-    table.appendChild(thead);
-
-    const tbody = document.createElement("tbody");
-    for (const row of step.table.rows) {
-      const tr = document.createElement("tr");
-      row.forEach((cell, idx) => {
-        const td = document.createElement("td");
-        if (idx === 0) {
-          const codeEl = document.createElement("code");
-          codeEl.textContent = cell;
-          td.appendChild(codeEl);
-        } else {
-          td.textContent = cell;
-        }
-        tr.appendChild(td);
-      });
-      tbody.appendChild(tr);
-    }
-    table.appendChild(tbody);
-    frag.appendChild(table);
-  }
-
-  const preview = document.createElement("pre");
-  preview.className = "lesson-code-preview";
-  preview.textContent = step.code.trimEnd();
-  frag.appendChild(preview);
-
-  const actions = document.createElement("div");
-  actions.className = "lesson-actions";
-
-  const feedback = document.createElement("div");
-  feedback.className = "lesson-feedback";
-  feedback.setAttribute("role", "status");
-
-  const loadBtn = document.createElement("button");
-  loadBtn.type = "button";
-  loadBtn.className = "btn btn-secondary";
-  loadBtn.textContent = step.isChallenge ? "Load Starter" : "Load in Editor";
-  loadBtn.addEventListener("click", () => {
-    loadCodeIntoEditor(step.code);
-    completedSteps.add(currentLessonStep);
-    renderLesson();
-  });
-  actions.appendChild(loadBtn);
-
-  if (!step.isChallenge) {
-    const loadRunBtn = document.createElement("button");
-    loadRunBtn.type = "button";
-    loadRunBtn.className = "btn btn-primary";
-    loadRunBtn.textContent = "Load & Run";
-    loadRunBtn.addEventListener("click", () => {
-      loadCodeIntoEditor(step.code);
-      completedSteps.add(currentLessonStep);
-      renderLesson();
-      runCode();
-    });
-    actions.appendChild(loadRunBtn);
-  } else {
-    const checkBtn = document.createElement("button");
-    checkBtn.type = "button";
-    checkBtn.className = "btn btn-primary";
-    checkBtn.textContent = "Check Output";
-    checkBtn.addEventListener("click", async () => {
-      const resp = await fetch("/api/check", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ output: capturedProgramOutput, exitCode: lastRunExitCode })
-      });
-      const result = await resp.json();
-      feedback.textContent = result.message || "";
-      feedback.className = `lesson-feedback ${result.ok ? "pass" : "fail"}`;
-      if (result.ok) {
-        completedSteps.add(currentLessonStep);
-        const tabs = lessonStepsEl.querySelectorAll(".lesson-step-tab");
-        if (tabs[currentLessonStep]) tabs[currentLessonStep].classList.add("done");
-      }
-    });
-    actions.appendChild(checkBtn);
-
-    const solutionBtn = document.createElement("button");
-    solutionBtn.type = "button";
-    solutionBtn.className = "btn btn-secondary";
-    solutionBtn.textContent = "Show Solution";
-    solutionBtn.addEventListener("click", () => {
-      loadCodeIntoEditor(step.solutionCode);
-      feedback.textContent = "Solution loaded into main.c — click Run, then Check Output.";
-      feedback.className = "lesson-feedback pass";
-    });
-    actions.appendChild(solutionBtn);
-  }
-
-  frag.appendChild(actions);
-  frag.appendChild(feedback);
-  lessonBodyEl.replaceChildren(frag);
-
-  lessonPrevBtn.disabled = currentLessonStep === 0;
-  lessonNextBtn.disabled = currentLessonStep === lessonSteps.length - 1;
-}
-
-async function initLessonsAndSamples() {
-  try {
-    const resp = await fetch("/api/lessons");
-    const data = await resp.json();
-    samplesMap = data.samples || {};
-    lessonSteps = data.lesson || [];
-    if (!localStorage.getItem(STORAGE_KEY) && samplesMap.interactive) {
-      loadCodeIntoEditor(samplesMap.interactive);
-    }
-    renderLesson();
-  } catch {
-    lessonBodyEl.textContent = "Could not load lessons from server.";
-  }
 }
 
 function connectWebSocket() {
@@ -621,6 +418,7 @@ function runCode() {
   }
   capturedProgramOutput = "";
   lastRunExitCode = null;
+  showPanel("terminal");
   terminal.reset();
   const { cols, rows } = terminal.estimateSize();
   sendWs({ type: "run", code: editorEl.value, cols, rows });
@@ -673,6 +471,8 @@ editorEl.addEventListener("keydown", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
+  // The editor handles its own Ctrl+Enter; only run from elsewhere on the workspace page.
+  if (e.defaultPrevented || document.getElementById("page-workspace").hidden) return;
   if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
     e.preventDefault();
     runCode();
@@ -839,23 +639,6 @@ sampleSelect.addEventListener("change", () => {
   sampleSelect.value = "";
 });
 
-lessonToggleBtn.addEventListener("click", () => setLessonVisible(lessonPane.classList.contains("hidden")));
-lessonCloseBtn.addEventListener("click", () => setLessonVisible(false));
-lessonPrevBtn.addEventListener("click", () => {
-  if (currentLessonStep > 0) {
-    currentLessonStep -= 1;
-    localStorage.setItem(LESSON_STEP_KEY, String(currentLessonStep));
-    renderLesson();
-  }
-});
-lessonNextBtn.addEventListener("click", () => {
-  if (currentLessonStep < lessonSteps.length - 1) {
-    currentLessonStep += 1;
-    localStorage.setItem(LESSON_STEP_KEY, String(currentLessonStep));
-    renderLesson();
-  }
-});
-
 let isResizing = false;
 resizer.addEventListener("mousedown", () => {
   isResizing = true;
@@ -865,14 +648,8 @@ resizer.addEventListener("mousedown", () => {
 window.addEventListener("mousemove", (e) => {
   if (!isResizing) return;
   const rect = workspace.getBoundingClientRect();
-  const editorRect = editorPane.getBoundingClientRect();
-  if (window.innerWidth <= 900) {
-    const availH = Math.max(200, rect.bottom - editorRect.top);
-    editorPane.style.height = `${Math.max(120, Math.min(availH - 120, e.clientY - editorRect.top))}px`;
-  } else {
-    const availW = Math.max(460, rect.right - editorRect.left);
-    editorPane.style.width = `${Math.max(220, Math.min(availW - 220, e.clientX - editorRect.left))}px`;
-  }
+  const width = Math.max(240, Math.min(rect.width - 480, e.clientX - rect.left));
+  contentPane.style.flexBasis = `${width}px`;
 });
 window.addEventListener("mouseup", () => {
   if (!isResizing) return;
@@ -881,6 +658,4 @@ window.addEventListener("mouseup", () => {
   document.body.style.userSelect = "";
 });
 
-setLessonVisible(localStorage.getItem(LESSON_OPEN_KEY) !== "0");
-initLessonsAndSamples();
 connectWebSocket();
