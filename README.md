@@ -2,6 +2,13 @@
 
 A lightweight, zero-dependency C web IDE and interactive PTY terminal attached directly to your laptop's local processor, written across **Java**, **C**, and **Python** so each layer is clean and readable.
 
+## What is in the site
+- **Home:** Practice problem, Learn C, and placeholders for features not built yet.
+- **Learn C:** chapters and parts, each opening a lesson beside the code editor, terminal and test cases.
+- **Practice problem:** the built-in challenge plus your own problem statements.
+
+Updates are logged in [changes.md](changes.md). Code details are in [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ## Architecture
 - **[Server.java](Server.java)** *(Java)*: Main HTTP + WebSocket server using virtual threads, serving `public/` and coordinating the C runner and Python lesson engine.
 - **[c_runner.c](c_runner.c)** *(C)*: Compiles `main.c` with `gcc -Wall -Wextra -O2 -lm`, allocates a Linux PTY (`posix_openpt` / `fork` / `poll`), runs the compiled binary on your CPU, and handles interactive `stdin`, `stdout`, `Ctrl+C`, and `SIGTERM` process-group cleanup.
@@ -30,6 +37,8 @@ JSON layout (one object, or a list of them):
 {"title": "", "statement": "", "testCases": [{"input": "", "output": ""}]}
 ```
 
+A title and a statement are required.
+
 Not built yet: account/profile, the two "Features not discussed yet" buttons, and **Run test cases**.
 
 ## Run Locally
@@ -45,3 +54,5 @@ To use a custom port:
 ```bash
 PORT=8080 java Server.java
 ```
+
+> **Keep it local.** The server runs any C code sent to it, with no login or sandbox. Do not expose it to the internet as it is.

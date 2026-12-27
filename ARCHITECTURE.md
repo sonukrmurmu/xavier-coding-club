@@ -2,6 +2,8 @@
 
 This project implements a browser-based C IDE, interactive PTY terminal, with chapter-based C lessons and practice problems, powered across **Java**, **C**, **Python**, and a thin **HTML/CSS/JS** browser frontend.
 
+The history of updates is in [changes.md](changes.md).
+
 ---
 
 ## 1. System Architecture Diagram
@@ -15,6 +17,7 @@ flowchart LR
         PAGES["pages.js (Routing, Chapters, Panels, Problems)"]
         HTML --> PAGES
         HTML --> JS
+        PAGES -->|"editor, terminal, runCode()"| JS
         CSS --> HTML
     end
 
@@ -44,9 +47,9 @@ flowchart LR
         BIN["Compiled ./main in Linux PTY"]
     end
 
-    JS -->|"HTTP GET /, /style.css, /app.js, /pages.js"| HTTP
-    JS -->|"HTTP GET /api/system, /api/lessons, /api/problems"| HTTP
-    JS -->|"HTTP POST /api/check"| HTTP
+    HTML -->|"HTTP GET /, /style.css, /app.js, /pages.js"| HTTP
+    PAGES -->|"HTTP GET /api/lessons, /api/problems"| HTTP
+    PAGES -->|"HTTP POST /api/check"| HTTP
     JS <-->|"WebSocket /ws (run, stdin, stop / system, status, output, exit)"| WS
 
     HTTP -->|"python3 lesson_service.py --system / --lessons / --problems / --check"| PythonSvc
@@ -78,6 +81,11 @@ sequenceDiagram
     U->>J: GET /api/lessons
     J->>P: python3 lesson_service.py --lessons
     P-->>J: JSON (samples + chapters + challenge)
+    J-->>U: 200 OK JSON
+
+    U->>J: GET /api/problems
+    J->>P: python3 lesson_service.py --problems
+    P-->>J: JSON (raw files from problems/)
     J-->>U: 200 OK JSON
 
     U->>J: WebSocket Upgrade /ws
@@ -120,7 +128,7 @@ sequenceDiagram
 
 ## 3. File-by-File Function & Symbol Reference
 
-### 3.1 [Server.java](file:///home/sonukrmurmu/Music/xavier%20coding%20club/Server.java) (Java HTTP & WebSocket Server)
+### 3.1 [Server.java](Server.java) (Java HTTP & WebSocket Server)
 
 Top-level constants: `WS_MAGIC`, `MAX_CODE_BYTES` (`262144`), `RUN_TIMEOUT_SEC` (`300`), `ROOT_DIR`, `PUBLIC_DIR`, `RUNNER_SRC`, `RUNNER_BIN`, `LESSON_PY`.
 
@@ -166,9 +174,9 @@ Top-level constants: `WS_MAGIC`, `MAX_CODE_BYTES` (`262144`), `RUN_TIMEOUT_SEC` 
 
 ---
 
-### 3.2 [c_runner.c](file:///home/sonukrmurmu/Music/xavier%20coding%20club/c_runner.c) (C Compiler & Linux PTY Runner)
+### 3.2 [c_runner.c](c_runner.c) (C Compiler & Linux PTY Runner)
 
-Compiled binary: `./c_runner` (`gcc -Wall -Wextra -Werror -O2 c_runner.c -o c_runner`).
+Compiled binary: `./c_runner` (`gcc -Wall -Wextra -O2 c_runner.c -o c_runner`).
 CLI usage: `./c_runner <source.c> <output_bin> [cols] [rows]`.
 
 | Function | Role |
@@ -183,7 +191,7 @@ CLI usage: `./c_runner <source.c> <output_bin> [cols] [rows]`.
 
 ---
 
-### 3.3 [lesson_service.py](file:///home/sonukrmurmu/Music/xavier%20coding%20club/lesson_service.py) (Python Lessons, System Info & Grader)
+### 3.3 [lesson_service.py](lesson_service.py) (Python Lessons, System Info & Grader)
 
 CLI flags: `--system`, `--lessons`, `--problems`, `--check`.
 
@@ -192,6 +200,7 @@ CLI flags: `--system`, `--lessons`, `--problems`, `--check`.
 | `SAMPLES` | Dictionary of starter C programs: `arithmetic`, `interactive`, `hello`, `benchmark`. |
 | `ARITHMETIC_LESSON` | Arithmetic sections (`+`/`-`, `*`/`/` + `(double)` casting, `%`, precedence/`+=`/`++`) and the Practice Challenge. |
 | `VARIABLE_DECLARATION` / `CHAPTERS` | Chapter -> part -> section structure shown on the Learn C page. An empty list means the content is not written yet. |
+| `PRACTICE_CHALLENGE` | The built-in problem, taken from `ARITHMETIC_LESSON`. |
 | `get_folder_problems()` | Returns the raw `.txt` / `.md` / `.json` files (max 256 KB each) from `problems/`. |
 | `get_command_first_line(cmd)` | Runs a version command (`gcc --version`, `java -version`) and returns its first line. |
 | `get_system_info()` | Reads `/proc/cpuinfo`, `/proc/meminfo`, `os.cpu_count()`, `platform.machine()`, `gcc`, `java`, and Python versions into a JSON-serializable dict. |
@@ -201,7 +210,7 @@ CLI flags: `--system`, `--lessons`, `--problems`, `--check`.
 
 ---
 
-### 3.4 [public/app.js](file:///home/sonukrmurmu/Music/xavier%20coding%20club/public/app.js) (Browser Terminal, Editor & UI Client)
+### 3.4 [public/app.js](public/app.js) (Browser Terminal, Editor & UI Client)
 
 #### `AnsiTerminal` class
 | Method | Role |
@@ -238,12 +247,16 @@ CLI flags: `--system`, `--lessons`, `--problems`, `--check`.
 | :--- | :--- |
 | `route()` | Hash routing: `#/`, `#/learn`, `#/learn/<chapter>/<part>`, `#/practice`, `#/practice/<id>`. |
 | `loadContent()` | Fetches `/api/lessons` and `/api/problems`, then renders the current page. |
+| `showPage(name)` / `enterWorkspace()` | Switch between the four pages and set the workspace back link and breadcrumb. |
 | `renderChapters()` | Chapter bars with expandable part buttons. |
 | `openSubtopic()` / `openProblem()` / `renderSection()` | Fill the left content column of the workspace. |
 | `showPanel(key, maximize)` / `renderRail()` | Open, collapse and full-screen the IDE, Terminal and TestCases panels. |
 | `renderTests(testCases, isChallenge)` | Test case list, or `Check Output` (`POST /api/check`) for the Practice Challenge. `Run test cases` is not connected yet. |
 | `parseProblemSource()` / `parseProblemText()` / `normalizeProblem()` | Parse the text and JSON problem layouts. |
+| `looksLikeJson(text)` | Decides whether pasted or `.txt` / `.md` content is JSON, so bracketed titles stay plain text. |
 | `addUserProblems()` / `renderProblemList()` | Save browser-added problems to `localStorage` and list them with built-in and folder problems. |
+| `loadFolderProblems()` | Parses the files returned by `/api/problems` and collects errors for unreadable ones. |
+| `addFormCase()` / `downloadProblem()` | Add a test case row to the form; download a browser problem as JSON. |
 
 ---
 
@@ -251,7 +264,8 @@ CLI flags: `--system`, `--lessons`, `--problems`, `--check`.
 
 - **[index.html](public/index.html)**: Four pages (`#page-home`, `#page-learn`, `#page-practice`, `#page-workspace`). The workspace has `#content-pane`, `#resizer`, three `.side-panel`s (editor, terminal, test cases) and `#rail` (collapsed black bars).
 - **[style.css](public/style.css)**: Light site theme (home, chapter and practice lists), dark tool panels, and a `@media (max-width: 900px)` stacked mobile layout.
-- **[README.md](file:///home/sonukrmurmu/Music/xavier%20coding%20club/README.md)**: Quick overview and `java Server.java` run instructions.
+- **[README.md](README.md)**: Quick overview, problem formats and `java Server.java` run instructions.
+- **[changes.md](changes.md)**: Numbered log of updates.
 
 ---
 
@@ -278,3 +292,55 @@ CLI flags: `--system`, `--lessons`, `--problems`, `--check`.
   - `{"type":"output","data":"..."}`
   - `{"type":"error","message":"..."}`
   - `{"type":"exit","code":0,"phase":"compile"|"run","elapsedMs":...,"timedOut":false}`
+
+---
+
+## 5. Pages & Navigation
+
+```mermaid
+flowchart LR
+    HOME["Home #/"] --> LEARN["Learn C #/learn"]
+    HOME --> PRACTICE["Practice #/practice"]
+    LEARN -->|"chapter -> part"| WS["Workspace #/learn/1/1"]
+    PRACTICE -->|"pick a problem"| PWS["Workspace #/practice/id"]
+```
+
+The workspace has a text column and one of three panels (IDE code editor, Terminal, TestCases). With no panel open the rail shows one bar per panel. With a panel open it shows a single **See next** bar that cycles through them. `runCode()` opens the Terminal panel.
+
+**Not connected yet:** account/profile, the two "Features not discussed yet" buttons, and **Run test cases**.
+
+---
+
+## 6. Content & Data
+
+### Lesson content
+`CHAPTERS` in [lesson_service.py](lesson_service.py) is a list of chapters:
+
+```text
+chapter = { title, parts: [ part ] }
+part    = { title, sections: [ section ] }
+section = { title?, paragraphs?, callout?, table?, code? }
+```
+
+To add content, fill a part's `sections` or a chapter's `parts`. No browser code needs to change. Paragraphs support `` `code` `` and `**bold**`.
+
+### Problem statements
+| Source | Stored in | Visible to |
+| :--- | :--- | :--- |
+| Built-in Practice Challenge | `lesson_service.py` | Everyone |
+| Files in `problems/` (`.txt`, `.md`, `.json`) | Project folder | Everyone |
+| Form, paste, upload | Browser `localStorage` | That browser only |
+
+All text and file problems are parsed in the browser by `parseProblemSource()`. The layouts are described in [README.md](README.md#adding-practice-problems). Statements are rendered as text, never as HTML.
+
+### Browser storage keys
+| Key | Holds |
+| :--- | :--- |
+| `local_c_terminal_code_v1` | The code in the editor (one buffer shared by all pages). |
+| `local_c_problems_v1` | Problems added by form, paste or upload. |
+
+---
+
+## 7. Security
+
+The server compiles and runs any C code sent over `/ws`, as the user who started it, with no login and no sandbox. It listens on `127.0.0.1` by default. Do not set `HOST` to a public address until authentication and sandboxing exist.

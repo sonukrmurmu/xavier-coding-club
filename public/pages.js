@@ -420,11 +420,19 @@ function parseProblemText(text, fallbackTitle) {
   );
 }
 
+/**
+ * True for `{"`, `[{` and a bracket alone on the first line.
+ * A bracketed title such as "[Easy] Sum of two" is plain text.
+ */
+function looksLikeJson(text) {
+  return /^(\{\s*["}]|\[\s*[[{\]]|[[{][ \t\r]*\n)/.test(text);
+}
+
 /** Returns a list of problems from a .json, .txt or .md source. */
 function parseProblemSource(text, name) {
   const clean = text.replace(/^\uFEFF/, "").trim();
   const fallbackTitle = name.replace(/\.(txt|md|json)$/i, "");
-  if (/\.json$/i.test(name) || /^[[{]/.test(clean)) {
+  if (/\.json$/i.test(name) || looksLikeJson(clean)) {
     const data = JSON.parse(clean);
     return (Array.isArray(data) ? data : [data]).map((item) => normalizeProblem(item, fallbackTitle));
   }
