@@ -8,6 +8,9 @@ Called by Server.java to provide:
   --check    -> grades the Practice Challenge output read from stdin (JSON)
 """
 
+# Keeps annotations such as list[str] and int | None working on Python 3.8 and 3.9.
+from __future__ import annotations
+
 import json
 import os
 import platform
