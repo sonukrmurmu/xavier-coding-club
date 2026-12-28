@@ -6,12 +6,29 @@ See also [README.md](README.md) (how to use and run) and [ARCHITECTURE.md](ARCHI
 
 ---
 
+## Change 4: Two setup problems on Windows
+
+| | |
+| :--- | :--- |
+| **Date** | 2026-12-27 |
+| **Files** | `windows/setup.bat`, `lesson_service.py`, `ARCHITECTURE.md` |
+
+**Problems:**
+- `setup.bat` accepts Python 3.8 or newer, but `lesson_service.py` needed 3.10. With 3.8 or 3.9 it would stop at startup, so lessons could not load.
+- The Java version check in `setup.bat` had an odd number of quotes, so CMD passed `>nul 2>nul` to PowerShell as text instead of hiding the output.
+
+**Fix:** `lesson_service.py` now has `from __future__ import annotations`, and the Java check writes the quote character as `[char]34`.
+
+**Tested:** the old and new line were compared in Wine's CMD, with `echo` in place of PowerShell. `--lessons`, `--problems` and `--check` give the same output as before on Python 3.14. Not run on real Windows, or on Python 3.8 or 3.9.
+
+---
+
 ## Change 3: Native Windows support and one-command OS setup scripts
 
 | | |
 | :--- | :--- |
 | **Date** | 2026-12-27 |
-| **Files** | `c_runner.c`, `Server.java`, `lesson_service.py`, `windows/setup.bat`, `linux/setup.sh`, `README.md` |
+| **Files** | `c_runner.c`, `Server.java`, `lesson_service.py`, `windows/setup.bat`, `linux/setup.sh`, `README.md`, `ARCHITECTURE.md` (updated afterwards) |
 
 **Added:**
 - Native Win32 process, pipe, unbuffered stdout (`_win_unbuf.h`), line-editing echo, and Job Object (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) support in `c_runner.c` so Windows runs without WSL.

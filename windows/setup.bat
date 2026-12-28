@@ -96,7 +96,7 @@ goto :maybe_pause
 :check_java21
 where java >nul 2>nul
 if errorlevel 1 exit /b 1
-powershell -NoProfile -Command "$v = (& java -version 2>&1 | Select-String 'version' | ForEach-Object { ($_ -split '\"')[1].Split('.')[0].Split('-')[0] }); if ([int]$v -ge 21) { exit 0 } else { exit 1 }" >nul 2>nul
+powershell -NoProfile -Command "$v = (& java -version 2>&1 | Select-String 'version' | ForEach-Object { ($_ -split [char]34)[1].Split('.')[0].Split('-')[0] }); if ([int]$v -ge 21) { exit 0 } else { exit 1 }" >nul 2>nul
 exit /b %errorlevel%
 
 :check_python
